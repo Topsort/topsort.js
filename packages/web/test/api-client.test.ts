@@ -132,6 +132,21 @@ describe("apiClient", () => {
     }
   });
 
+  it("should send the request without a timeout when AbortController is missing", async () => {
+    mswServer.use(http.post(`${baseURL}/${endpoints.events}`, () => HttpResponse.json({})));
+    const original = globalThis.AbortController;
+    // @ts-expect-error simulate a runtime that has fetch but no AbortController
+    delete globalThis.AbortController;
+
+    try {
+      await expect(
+        apiClient.post(`${baseURL}/${endpoints.events}`, {} as Event, { apiKey: "apiKey" }),
+      ).resolves.toEqual({});
+    } finally {
+      globalThis.AbortController = original;
+    }
+  });
+
   it("should cancel the request with the caller signal when no timeout is configured", async () => {
     mswServer.use(
       http.post(`${baseURL}/${endpoints.events}`, async () => {

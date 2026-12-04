@@ -50,7 +50,11 @@ class APIClient {
 
   // A caller signal in fetchOptions also aborts the timeout signal, so either one cancels the request.
   // cleanup clears the timer and the caller listener once the request settles.
-  private setupTimeoutSignal(config: Config): { signal: AbortSignal; cleanup: () => void } {
+  private setupTimeoutSignal(config: Config): { signal?: AbortSignal; cleanup: () => void } {
+    // Runtimes without AbortController send the request without a timeout, as before the default existed.
+    if (typeof AbortController === "undefined") {
+      return { cleanup: () => {} };
+    }
     const controller = new AbortController();
     const abort = () => controller.abort();
     const timer = setTimeout(abort, config.timeout ?? DEFAULT_TIMEOUT_MS);
