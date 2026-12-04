@@ -12,7 +12,10 @@ class APIClient {
     private sdkPackageName = "@topsort/sdk",
   ) {}
 
-  private async handleResponse(response: TransportResponse): Promise<unknown> {
+  private async handleResponse(
+    response: TransportResponse,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
     if (!response.ok) {
       // Gateways can answer with an empty or HTML body, so the error body is best effort.
       let data: unknown;
@@ -32,7 +35,13 @@ class APIClient {
     try {
       return await response.json();
     } catch (error) {
-      throw new AppError(500, "Internal Server Error", errorMessage(error));
+      // A timeout or caller abort while the body is still arriving can be retried, like a transport failure.
+      throw new AppError(
+        500,
+        "Internal Server Error",
+        errorMessage(error),
+        signal?.aborted === true,
+      );
     }
   }
 
@@ -45,7 +54,7 @@ class APIClient {
       // Network failures and timeouts mean no response arrived, so the request can be retried.
       throw new AppError(500, "Internal Server Error", errorMessage(error), true);
     }
-    return this.handleResponse(response);
+    return this.handleResponse(response, options.signal);
   }
 
   // A caller signal in fetchOptions also aborts the timeout signal, so either one cancels the request.

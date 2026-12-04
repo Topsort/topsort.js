@@ -1,5 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { APIClient, baseURL, type Config, type Event, endpoints } from "@topsort/sdk-core";
+import {
+  APIClient,
+  baseURL,
+  type Config,
+  type Event,
+  endpoints,
+  type Transport,
+} from "@topsort/sdk-core";
 import { delay, HttpResponse, http } from "msw";
 import { version } from "../package.json";
 import { mswServer, returnAuctionSuccess, returnStatus } from "../src/constants/handlers.constant";
@@ -130,6 +137,33 @@ describe("apiClient", () => {
     } finally {
       timers.mockRestore();
     }
+  });
+
+  it("should retry when the timeout fires while the response body is arriving", async () => {
+    // Headers arrive at once; the body read only settles when the request signal aborts.
+    const slowBody: Transport = {
+      request: async (_url, init) => ({
+        status: 200,
+        statusText: "OK",
+        ok: true,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      }),
+    };
+
+    await expect(
+      new APIClient(slowBody, version).post(`${baseURL}/${endpoints.auctions}`, {} as Event, {
+        apiKey: "apiKey",
+        timeout: 50,
+      }),
+    ).rejects.toEqual({
+      status: 500,
+      statusText: "Internal Server Error",
+      retry: true,
+      body: "aborted",
+    });
   });
 
   it("should send the request without a timeout when AbortController is missing", async () => {
