@@ -120,6 +120,40 @@ describe("apiClient", () => {
     expect(remove).toHaveBeenCalledWith("abort", add.mock.calls[0]?.[1]);
   });
 
+  it("should apply a 5 second timeout when none is configured", async () => {
+    mswServer.use(http.post(`${baseURL}/${endpoints.events}`, () => HttpResponse.json({})));
+    const timers = spyOn(globalThis, "setTimeout");
+
+    try {
+      await apiClient.post(`${baseURL}/${endpoints.events}`, {} as Event, { apiKey: "apiKey" });
+      expect(timers).toHaveBeenCalledWith(expect.any(Function), 5000);
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
+  it("should cancel the request with the caller signal when no timeout is configured", async () => {
+    mswServer.use(
+      http.post(`${baseURL}/${endpoints.events}`, async () => {
+        await delay(2000);
+        return HttpResponse.json({});
+      }),
+    );
+    const caller = new AbortController();
+    const pending = apiClient.post(`${baseURL}/${endpoints.events}`, {} as Event, {
+      apiKey: "apiKey",
+      fetchOptions: { signal: caller.signal },
+    });
+    caller.abort();
+
+    await expect(pending).rejects.toEqual({
+      status: 500,
+      statusText: "Internal Server Error",
+      retry: true,
+      body: expect.any(String),
+    });
+  });
+
   it("should not retry a successful response whose body is not JSON", async () => {
     mswServer.use(
       http.post(`${baseURL}/${endpoints.auctions}`, () => HttpResponse.html("<html>OK</html>")),

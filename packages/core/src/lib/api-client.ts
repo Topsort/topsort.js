@@ -2,6 +2,9 @@ import type { Config } from "../types/shared";
 import AppError from "./app-error";
 import type { Transport, TransportRequest, TransportResponse } from "./transport";
 
+// Applied when the caller sets no timeout, so a stalled request cannot hang forever.
+const DEFAULT_TIMEOUT_MS = 5000;
+
 class APIClient {
   constructor(
     private transport: Transport,
@@ -47,13 +50,10 @@ class APIClient {
 
   // A caller signal in fetchOptions also aborts the timeout signal, so either one cancels the request.
   // cleanup clears the timer and the caller listener once the request settles.
-  private setupTimeoutSignal(config: Config): { signal?: AbortSignal; cleanup: () => void } {
-    if (config.timeout == null) {
-      return { cleanup: () => {} };
-    }
+  private setupTimeoutSignal(config: Config): { signal: AbortSignal; cleanup: () => void } {
     const controller = new AbortController();
     const abort = () => controller.abort();
-    const timer = setTimeout(abort, config.timeout);
+    const timer = setTimeout(abort, config.timeout ?? DEFAULT_TIMEOUT_MS);
     const callerSignal = config.fetchOptions?.signal as AbortSignal | undefined;
     if (callerSignal?.aborted) {
       controller.abort();
