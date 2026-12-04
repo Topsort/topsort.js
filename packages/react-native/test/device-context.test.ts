@@ -67,6 +67,20 @@ describe("applyDeviceContext", () => {
     expect(filled.impressions?.[0]).toBe(event.impressions?.[0]);
   });
 
+  it("passes malformed lists and items through unchanged", () => {
+    const event = {
+      clicks: {},
+      impressions: [null, "nope", { id: "imp-1", occurredAt, opaqueUserId: "user-1" }],
+    } as unknown as Event;
+
+    const filled = applyDeviceContext(event);
+
+    expect(filled.clicks).toEqual({});
+    expect(filled.impressions?.[0]).toBeNull();
+    expect(filled.impressions?.[1]).toBe("nope");
+    expect(filled.impressions?.[2]?.deviceType).toBe("mobile");
+  });
+
   it("leaves absent lists absent", () => {
     const event: Event = {};
     const filled = applyDeviceContext(event);

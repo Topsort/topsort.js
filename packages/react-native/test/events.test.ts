@@ -189,4 +189,15 @@ describe("reportEvent", () => {
 
     expect(body?.impressions?.[0]?.deviceType).toBe("desktop");
   });
+
+  it("surfaces an API 400 for a malformed event instead of throwing", async () => {
+    returnStatus(400, `${baseURL}/${endpoints.events}`);
+
+    await expect(
+      topsortClient.reportEvent({ clicks: {} } as unknown as Event),
+    ).rejects.toMatchObject({
+      status: 400,
+      retry: false,
+    });
+  });
 });

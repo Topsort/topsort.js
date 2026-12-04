@@ -124,6 +124,18 @@ describe("reportEvent with offlineQueue", () => {
     expect(await queuedRecordCount(storage)).toBe(0);
   });
 
+  it("does not enqueue a malformed event the API rejects", async () => {
+    returnStatus(400, `${baseURL}/${endpoints.events}`);
+
+    await expect(
+      client.reportEvent({ impressions: [null] } as unknown as Event),
+    ).rejects.toMatchObject({
+      status: 400,
+      retry: false,
+    });
+    expect(await queuedRecordCount(storage)).toBe(0);
+  });
+
   it("flushes queued events when connectivity is restored", async () => {
     connectivity.setConnected(false);
     returnError(`${baseURL}/${endpoints.events}`);

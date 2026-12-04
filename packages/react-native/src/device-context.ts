@@ -5,13 +5,21 @@ const DEFAULT_DEVICE_TYPE: DeviceType = "mobile";
 type DeviceContextItem = { deviceType?: DeviceType };
 
 function fillDeviceType<T extends DeviceContextItem>(items: T[] | undefined): T[] | undefined {
-  if (!items) {
+  // A plain-JS caller can pass a non-array or a null item. Leave those alone so the
+  // events API still answers 400, instead of throwing here and getting the event queued.
+  if (!Array.isArray(items)) {
     return items;
   }
 
-  return items.map((item) =>
-    item.deviceType != null ? item : { ...item, deviceType: DEFAULT_DEVICE_TYPE },
-  );
+  return items.map((item) => {
+    if (item == null || typeof item !== "object") {
+      return item;
+    }
+    if (item.deviceType != null) {
+      return item;
+    }
+    return { ...item, deviceType: DEFAULT_DEVICE_TYPE };
+  });
 }
 
 /**
