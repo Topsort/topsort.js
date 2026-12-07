@@ -9,6 +9,7 @@ import {
   createMemoryStorageAdapter,
   isRecordStorageKey,
 } from "../src/queue";
+import { platformMock } from "./platform-mock";
 
 const sampleEvent: Event = {
   impressions: [
@@ -76,6 +77,7 @@ describe("reportEvent with offlineQueue", () => {
     mswServer.resetHandlers();
   });
   beforeEach(async () => {
+    platformMock.OS = "ios";
     storage = createMemoryStorageAdapter();
     connectivity = createConnectivityMock(true);
     appState = createAppStateMock();
@@ -370,6 +372,26 @@ describe("reportEvent with offlineQueue", () => {
 
     returnError(`${baseURL}/${endpoints.events}`);
     await client.reportEvent(event);
+
+    let deviceType: string | undefined;
+    mswServer.resetHandlers();
+    mswServer.use(
+      http.post(`${baseURL}/${endpoints.events}`, async ({ request }) => {
+        const body = (await request.json()) as Event;
+        deviceType = body.impressions?.[0]?.deviceType;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await client.flush();
+
+    expect(deviceType).toBe("desktop");
+  });
+
+  it("fills desktop when a queued event is flushed on macos", async () => {
+    platformMock.OS = "macos";
+    returnError(`${baseURL}/${endpoints.events}`);
+    await client.reportEvent(sampleEvent);
 
     let deviceType: string | undefined;
     mswServer.resetHandlers();

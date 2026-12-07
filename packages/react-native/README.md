@@ -54,7 +54,7 @@ See the [web SDK README](../web/README.md) for full auction and event payload sh
 
 ## Device context
 
-`reportEvent` sets `deviceType` to `"mobile"` on impressions, clicks, purchases, page views, and renders when that field is omitted. An explicit `"mobile"` or `"desktop"` value is sent unchanged. Auction requests are left as the caller wrote them.
+`reportEvent` sets `deviceType` on impressions, clicks, purchases, page views, and renders when that field is omitted. iOS and Android use `"mobile"`. Web, Windows, and macOS use `"desktop"`. Any other `Platform.OS` value leaves `deviceType` unset. An explicit `"mobile"` or `"desktop"` value is sent unchanged. Auction requests are left as the caller wrote them.
 
 ## Offline event queue
 

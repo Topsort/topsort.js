@@ -3,12 +3,14 @@ import { AppError, baseURL, type Event, endpoints } from "@topsort/sdk-core";
 import { HttpResponse, http } from "msw";
 import { TopsortClient } from "../src";
 import { mswServer, returnError, returnStatus } from "../src/constants/handlers.constant";
+import { platformMock } from "./platform-mock";
 
 describe("reportEvent", () => {
   let topsortClient: TopsortClient;
   beforeAll(() => mswServer.listen());
   afterEach(() => mswServer.resetHandlers());
   beforeEach(() => {
+    platformMock.OS = "ios";
     topsortClient = new TopsortClient({ apiKey: "apiKey" });
   });
 
@@ -183,6 +185,30 @@ describe("reportEvent", () => {
           opaqueUserId: "user-1",
           resolvedBidId: "bid-1",
           deviceType: "desktop",
+        },
+      ],
+    });
+
+    expect(body?.impressions?.[0]?.deviceType).toBe("desktop");
+  });
+
+  it("fills desktop on the wire for react-native-web", async () => {
+    platformMock.OS = "web";
+    let body: Event | undefined;
+    mswServer.use(
+      http.post(`${baseURL}/${endpoints.events}`, async ({ request }) => {
+        body = (await request.json()) as Event;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await topsortClient.reportEvent({
+      impressions: [
+        {
+          id: "imp-web",
+          occurredAt: "2024-10-31T12:00:00Z",
+          opaqueUserId: "user-1",
+          resolvedBidId: "bid-1",
         },
       ],
     });

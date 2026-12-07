@@ -1,10 +1,45 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { Event } from "@topsort/sdk-core";
 import { applyDeviceContext } from "../src/device-context";
+import { platformMock } from "./platform-mock";
 
 const occurredAt = "2024-10-31T12:00:00Z";
 
+function impression(): Event {
+  return {
+    impressions: [{ id: "imp-1", occurredAt, opaqueUserId: "user-1", resolvedBidId: "bid-1" }],
+  };
+}
+
 describe("applyDeviceContext", () => {
+  afterEach(() => {
+    platformMock.OS = "ios";
+  });
+
+  it("fills mobile on ios and android, desktop on web, windows, and macos", () => {
+    for (const os of ["ios", "android"]) {
+      platformMock.OS = os;
+      expect(applyDeviceContext(impression()).impressions?.[0]?.deviceType).toBe("mobile");
+    }
+
+    for (const os of ["web", "windows", "macos"]) {
+      platformMock.OS = os;
+      expect(applyDeviceContext(impression()).impressions?.[0]?.deviceType).toBe("desktop");
+    }
+  });
+
+  it("leaves deviceType unset for an unknown platform", () => {
+    platformMock.OS = "visionos";
+    const event = impression();
+    const filled = applyDeviceContext(event);
+
+    expect(filled.impressions?.[0]?.deviceType).toBeUndefined();
+    expect(filled.impressions?.[0]).toBe(event.impressions?.[0]);
+
+    platformMock.OS = undefined;
+    expect(applyDeviceContext(impression()).impressions?.[0]?.deviceType).toBeUndefined();
+  });
+
   it("fills omitted deviceType on every event list", () => {
     const event: Event = {
       impressions: [{ id: "imp-1", occurredAt, opaqueUserId: "user-1", resolvedBidId: "bid-1" }],
@@ -39,6 +74,7 @@ describe("applyDeviceContext", () => {
   });
 
   it("keeps an explicit deviceType", () => {
+    platformMock.OS = "web";
     const event: Event = {
       impressions: [
         {
