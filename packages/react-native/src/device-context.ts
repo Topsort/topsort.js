@@ -2,12 +2,12 @@ import type { Auction, DeviceType, Event } from "@topsort/sdk-core";
 
 type DeviceContextItem = { deviceType?: DeviceType };
 
-/** ios/android are mobile. web/windows/macos are desktop. Anything else stays unset. */
+/** ios/android are mobile. windows/macos are desktop. web and anything else stay unset. */
 function deviceTypeForPlatform(os: string | undefined): DeviceType | undefined {
   if (os === "ios" || os === "android") {
     return "mobile";
   }
-  if (os === "web" || os === "windows" || os === "macos") {
+  if (os === "windows" || os === "macos") {
     return "desktop";
   }
   return undefined;
@@ -60,19 +60,22 @@ export function applyDeviceContext(event: Event): Event {
   };
 }
 
-function fillAuctionDevice<T>(item: T, device: DeviceType | undefined): T {
-  if (item == null || typeof item !== "object") {
+function fillAuctionDevice(
+  item: Auction["auctions"][number],
+  device: DeviceType | undefined,
+): Auction["auctions"][number] {
+  // Listings have no device field. Only banner auctions carry one.
+  if (item == null || typeof item !== "object" || item.type !== "banners") {
     return item;
   }
-  const record = item as T & { device?: DeviceType };
-  if (record.device != null || device == null) {
+  if (item.device != null || device == null) {
     return item;
   }
-  return { ...record, device };
+  return { ...item, device };
 }
 
 /**
- * Copy an auction request, filling an omitted `device` from `Platform.OS`.
+ * Copy an auction request, filling an omitted banner `device` from `Platform.OS`.
  * An explicit caller value is preserved. The input request is not mutated.
  */
 export function applyAuctionDevice(auction: Auction): Auction {

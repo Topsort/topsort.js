@@ -247,7 +247,7 @@ describe("reportEvent", () => {
     expect(body?.impressions?.[0]?.deviceType).toBe("desktop");
   });
 
-  it("fills desktop on the wire for react-native-web", async () => {
+  it("leaves deviceType unset on the wire for react-native-web", async () => {
     platformMock.OS = "web";
     let body: Event | undefined;
     mswServer.use(
@@ -261,6 +261,30 @@ describe("reportEvent", () => {
       impressions: [
         {
           id: "imp-web",
+          occurredAt: "2024-10-31T12:00:00Z",
+          opaqueUserId: "user-1",
+          resolvedBidId: "bid-1",
+        },
+      ],
+    });
+
+    expect(body?.impressions?.[0]?.deviceType).toBeUndefined();
+  });
+
+  it("fills desktop on the wire for windows", async () => {
+    platformMock.OS = "windows";
+    let body: Event | undefined;
+    mswServer.use(
+      http.post(`${baseURL}/${endpoints.events}`, async ({ request }) => {
+        body = (await request.json()) as Event;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await topsortClient.reportEvent({
+      impressions: [
+        {
+          id: "imp-windows",
           occurredAt: "2024-10-31T12:00:00Z",
           opaqueUserId: "user-1",
           resolvedBidId: "bid-1",

@@ -16,28 +16,27 @@ describe("applyDeviceContext", () => {
     platformMock.OS = "ios";
   });
 
-  it("fills mobile on ios and android, desktop on web, windows, and macos", () => {
+  it("fills mobile on ios and android, desktop on windows and macos", () => {
     for (const os of ["ios", "android"]) {
       platformMock.OS = os;
       expect(applyDeviceContext(impression()).impressions?.[0]?.deviceType).toBe("mobile");
     }
 
-    for (const os of ["web", "windows", "macos"]) {
+    for (const os of ["windows", "macos"]) {
       platformMock.OS = os;
       expect(applyDeviceContext(impression()).impressions?.[0]?.deviceType).toBe("desktop");
     }
   });
 
-  it("leaves deviceType unset for an unknown platform", () => {
-    platformMock.OS = "visionos";
-    const event = impression();
-    const filled = applyDeviceContext(event);
+  it("leaves deviceType unset for web, an unknown platform, and a missing Platform", () => {
+    for (const os of ["web", "visionos", undefined] as const) {
+      platformMock.OS = os;
+      const event = impression();
+      const filled = applyDeviceContext(event);
 
-    expect(filled.impressions?.[0]?.deviceType).toBeUndefined();
-    expect(filled.impressions?.[0]).toBe(event.impressions?.[0]);
-
-    platformMock.OS = undefined;
-    expect(applyDeviceContext(impression()).impressions?.[0]?.deviceType).toBeUndefined();
+      expect(filled.impressions?.[0]?.deviceType).toBeUndefined();
+      expect(filled.impressions?.[0]).toBe(event.impressions?.[0]);
+    }
   });
 
   it("fills omitted deviceType on every event list", () => {
@@ -74,7 +73,7 @@ describe("applyDeviceContext", () => {
   });
 
   it("keeps an explicit deviceType", () => {
-    platformMock.OS = "web";
+    platformMock.OS = "android";
     const event: Event = {
       impressions: [
         {
@@ -128,43 +127,56 @@ describe("applyDeviceContext", () => {
     expect(filled.renders).toBeUndefined();
   });
 
-  it("fills omitted auction device from Platform.OS", () => {
+  it("fills omitted banner device from Platform.OS and leaves listings unchanged", () => {
     const request = (): Auction => ({
       auctions: [
         { type: "listings", slots: 1, products: { ids: ["p-1"] } },
         { type: "banners", slots: 1, slotId: "home" },
       ],
     });
-    const deviceAt = (auction: Auction, index: number) =>
-      (auction.auctions[index] as { device?: string }).device;
 
-    for (const os of ["ios", "android"]) {
+    for (const [os, device] of [
+      ["ios", "mobile"],
+      ["android", "mobile"],
+      ["windows", "desktop"],
+      ["macos", "desktop"],
+    ] as const) {
       platformMock.OS = os;
-      const filled = applyAuctionDevice(request());
-      expect(deviceAt(filled, 0)).toBe("mobile");
-      expect(deviceAt(filled, 1)).toBe("mobile");
-    }
+      const source = request();
+      const filled = applyAuctionDevice(source);
+      const banner = filled.auctions[1];
 
-    for (const os of ["web", "windows", "macos"]) {
-      platformMock.OS = os;
-      const filled = applyAuctionDevice(request());
-      expect(deviceAt(filled, 0)).toBe("desktop");
-      expect(deviceAt(filled, 1)).toBe("desktop");
+      expect(filled.auctions[0]).toBe(source.auctions[0]);
+      expect("device" in source.auctions[0]).toBe(false);
+      expect(banner?.type).toBe("banners");
+      if (banner?.type !== "banners") {
+        throw new Error("expected a banner auction");
+      }
+      expect(banner.device).toBe(device);
     }
   });
 
-  it("leaves auction device unset for an unknown platform", () => {
-    platformMock.OS = "visionos";
-    const request: Auction = {
-      auctions: [{ type: "listings", slots: 1, products: { ids: ["p-1"] } }],
-    };
-    const filled = applyAuctionDevice(request);
+  it("leaves banner device unset for web, an unknown platform, and a missing Platform", () => {
+    for (const os of ["web", "visionos", undefined] as const) {
+      platformMock.OS = os;
+      const request: Auction = {
+        auctions: [
+          { type: "listings", slots: 1, products: { ids: ["p-1"] } },
+          { type: "banners", slots: 1, slotId: "home" },
+        ],
+      };
+      const filled = applyAuctionDevice(request);
+      const banner = filled.auctions[1];
 
-    expect((filled.auctions[0] as { device?: string }).device).toBeUndefined();
-    expect(filled.auctions[0]).toBe(request.auctions[0]);
-
-    platformMock.OS = undefined;
-    expect((applyAuctionDevice(request).auctions[0] as { device?: string }).device).toBeUndefined();
+      expect(filled.auctions[0]).toBe(request.auctions[0]);
+      expect("device" in request.auctions[0]).toBe(false);
+      expect(banner?.type).toBe("banners");
+      if (banner?.type !== "banners") {
+        throw new Error("expected a banner auction");
+      }
+      expect(banner.device).toBeUndefined();
+      expect(banner).toBe(request.auctions[1]);
+    }
   });
 
   it("keeps an explicit auction device", () => {
