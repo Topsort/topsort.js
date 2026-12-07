@@ -1,4 +1,4 @@
-import type { DeviceType, Event } from "@topsort/sdk-core";
+import type { Auction, DeviceType, Event } from "@topsort/sdk-core";
 
 type DeviceContextItem = { deviceType?: DeviceType };
 
@@ -57,5 +57,31 @@ export function applyDeviceContext(event: Event): Event {
     pageviews: fillDeviceType(event.pageviews, deviceType),
     purchases: fillDeviceType(event.purchases, deviceType),
     renders: fillDeviceType(event.renders, deviceType),
+  };
+}
+
+function fillAuctionDevice<T>(item: T, device: DeviceType | undefined): T {
+  if (item == null || typeof item !== "object") {
+    return item;
+  }
+  const record = item as T & { device?: DeviceType };
+  if (record.device != null || device == null) {
+    return item;
+  }
+  return { ...record, device };
+}
+
+/**
+ * Copy an auction request, filling an omitted `device` from `Platform.OS`.
+ * An explicit caller value is preserved. The input request is not mutated.
+ */
+export function applyAuctionDevice(auction: Auction): Auction {
+  if (auction == null || typeof auction !== "object" || !Array.isArray(auction.auctions)) {
+    return auction;
+  }
+  const device = deviceTypeForPlatform(readPlatformOS());
+  return {
+    ...auction,
+    auctions: auction.auctions.map((item) => fillAuctionDevice(item, device)),
   };
 }

@@ -1,11 +1,13 @@
 import {
   AppError,
+  type Auction,
+  type AuctionResult,
   TopsortClient as CoreTopsortClient,
   type Event,
   type EventResult,
 } from "@topsort/sdk-core";
 import { version } from "../package.json";
-import { applyDeviceContext } from "./device-context";
+import { applyAuctionDevice, applyDeviceContext } from "./device-context";
 import {
   createAsyncStorageAdapter,
   createDefaultAppStateSource,
@@ -82,6 +84,10 @@ export class TopsortClient extends CoreTopsortClient {
   /** Every wire send, including queued retries, gets the device-context fill. */
   private reportWithDeviceContext(event: Event): Promise<EventResult> {
     return super.reportEvent(applyDeviceContext(event));
+  }
+
+  override async createAuction(auction: Auction): Promise<AuctionResult> {
+    return super.createAuction(applyAuctionDevice(auction));
   }
 
   override async reportEvent(event: Event): Promise<EventResult> {
