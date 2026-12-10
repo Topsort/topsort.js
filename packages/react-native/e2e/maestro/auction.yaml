@@ -1,0 +1,13 @@
+appId: com.topsort.rnharness
+---
+- runScript:
+    file: ../scripts/reset-received.js
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "ready"
+    timeout: 120000
+- tapOn: "Run auction"
+- extendedWaitUntil:
+    visible: "auction winner-1"
+    timeout: 30000

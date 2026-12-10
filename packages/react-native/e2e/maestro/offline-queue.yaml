@@ -1,0 +1,31 @@
+appId: com.topsort.rnharness
+---
+- runScript:
+    file: ../scripts/reset-received.js
+- runScript:
+    file: ../scripts/set-events-mode.js
+    env:
+      MODE: fail
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "ready"
+    timeout: 120000
+- tapOn: "Report event"
+- extendedWaitUntil:
+    visible: "queue 1"
+    timeout: 30000
+- runScript:
+    file: ../scripts/set-events-mode.js
+    env:
+      MODE: ok
+- tapOn: "Flush queue"
+- extendedWaitUntil:
+    visible: "flush sent 1"
+    timeout: 30000
+- assertVisible: "queue 0"
+- runScript:
+    file: ../scripts/assert-received.js
+    env:
+      ACCEPTED: "1"
+      REJECTED: "1"

@@ -114,6 +114,10 @@ When `offlineQueue` is omitted, behavior matches `@topsort/sdk` / Phase 2 exactl
 
 You can also pass any object implementing `EventStorageAdapter` (`getItem` / `setItem` / `removeItem` / `getAllKeys`).
 
+## End-to-end
+
+`packages/react-native/e2e` is an Android harness. A small app calls `createAuction`, `reportEvent`, and `flush` against a local mock of the auctions and events API. Maestro checks the auction winner, a successful event, the offline queue, the request the SDK sent, and an AppState flush on one emulator. With an emulator already booted, `bash packages/react-native/e2e/run-android.sh` builds that app and runs the flows.
+
 ## Versioning
 
 Each package has its own `version` in `packages/web/package.json` and `packages/react-native/package.json`. Versions are independent — bump only the package(s) you are releasing. The React Native package is not published by the release workflow (it is marked `private`); on a GitHub release only `@topsort/sdk` is published, and only when that version is not already on npm.
