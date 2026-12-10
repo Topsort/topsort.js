@@ -5,12 +5,17 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 harness="${root}/packages/react-native/e2e/harness"
-export PATH="${HOME}/.bun/bin:${PATH}"
+sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+if [[ -n "${sdk}" ]]; then
+  export PATH="${sdk}/platform-tools:${sdk}/emulator:${HOME}/.bun/bin:${PATH}"
+else
+  export PATH="${HOME}/.bun/bin:${PATH}"
+fi
 export EXPO_NO_TELEMETRY=1
 export CI=1
 
 if ! command -v adb >/dev/null 2>&1; then
-  echo "adb is not on PATH. Install Android platform-tools and boot an emulator first."
+  echo "adb is not on PATH. Install Android platform-tools (or set ANDROID_SDK_ROOT) and boot an emulator first."
   exit 1
 fi
 if ! command -v bun >/dev/null 2>&1; then
