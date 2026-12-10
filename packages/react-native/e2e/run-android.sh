@@ -43,8 +43,31 @@ if ! grep -q 'android:usesCleartextTraffic="true"' "${manifest}"; then
 fi
 
 # Debug builds skip the JS bundle unless this list is empty. Embed it so the
-# emulator does not need a Metro server.
-sed -i 's/react {/react {\n    debuggableVariants = []/' android/app/build.gradle
+# emulator does not need a Metro server. Edit with bun so macOS and Linux
+# agree, then fail if the setting did not land.
+gradle_file="android/app/build.gradle"
+GRADLE_FILE="${gradle_file}" bun -e '
+const fs = require("node:fs");
+const path = process.env.GRADLE_FILE;
+const source = fs.readFileSync(path, "utf8");
+const needle = "react {";
+if (!source.includes(needle)) {
+  console.error("build.gradle has no react block, so the JS bundle would be left out.");
+  process.exit(1);
+}
+if (!source.includes("debuggableVariants = []")) {
+  const index = source.indexOf(needle);
+  const updated =
+    source.slice(0, index) +
+    "react {\n    debuggableVariants = []" +
+    source.slice(index + needle.length);
+  fs.writeFileSync(path, updated);
+}
+'
+if ! grep -q 'debuggableVariants = \[\]' "${gradle_file}"; then
+  echo "build.gradle is missing debuggableVariants = [], so the debug APK would ship without the JS bundle."
+  exit 1
+fi
 
 export GRADLE_OPTS="${GRADLE_OPTS:--Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8}"
 cd android
