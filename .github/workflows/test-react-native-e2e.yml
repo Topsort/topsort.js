@@ -82,12 +82,17 @@ jobs:
         run: |
           set -euo pipefail
           avdmanager="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/avdmanager"
-          set +o pipefail
-          echo no | "${avdmanager}" create avd --force --name topsort --package "system-images;android-34;aosp_atd;x86_64"
-          create_status="$?"
-          set -o pipefail
-          if [ "${create_status}" -ne 0 ] || [ ! -f "${HOME}/.android/avd/topsort.ini" ]; then
-            echo "AVD topsort was not created."
+          export ANDROID_AVD_HOME="${HOME}/.android/avd"
+          mkdir -p "${ANDROID_AVD_HOME}"
+          # --device skips the interactive hardware-profile prompt, which does not
+          # read a piped answer on this SDK.
+          if ! "${avdmanager}" create avd --force --name topsort --device "pixel" --package "system-images;android-34;aosp_atd;x86_64"; then
+            echo "AVD topsort was not created. Device list:"
+            "${avdmanager}" list device || true
+            exit 1
+          fi
+          if [ ! -f "${ANDROID_AVD_HOME}/topsort.ini" ]; then
+            echo "AVD topsort was not created. Existing AVDs:"
             "${avdmanager}" list avd || true
             exit 1
           fi
@@ -106,5 +111,5 @@ jobs:
       - name: Emulator log
         if: failure()
         run: |
-          tail -n 200 "${RUNNER_TEMP}/emulator.log" || true
-          adb logcat -d -t 300 || true
+          timeout 20 tail -n 200 "${RUNNER_TEMP}/emulator.log" || true
+          timeout 20 adb logcat -d -t 200 || true
