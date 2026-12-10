@@ -1,13 +1,19 @@
 import type { EventStorageAdapter } from "../types";
 
+type MMKVOptions = { id?: string; encryptionKey?: string };
+
 type MMKVLike = {
   getString(key: string): string | undefined;
   set(key: string, value: string): void;
-  delete(key: string): void;
+  delete?: (key: string) => void;
+  remove?: (key: string) => boolean;
   getAllKeys(): string[];
 };
 
-type MMKVConstructor = new (options?: { id?: string; encryptionKey?: string }) => MMKVLike;
+type MMKVModule = {
+  MMKV?: new (options?: MMKVOptions) => MMKVLike;
+  createMMKV?: (options?: MMKVOptions) => MMKVLike;
+};
 
 export interface MMKVStorageOptions {
   /** MMKV instance id. Defaults to `"topsort-events"`. */
@@ -19,24 +25,52 @@ export interface MMKVStorageOptions {
   encryptionKey?: string;
 }
 
-function loadMMKV(): MMKVConstructor {
+const MISSING_MMKV =
+  "@topsort/react-native-sdk: createMMKVStorageAdapter requires react-native-mmkv.";
+const UNSUPPORTED_MMKV =
+  "@topsort/react-native-sdk: unsupported react-native-mmkv version: instance has neither remove nor delete.";
+
+function loadMMKV(): (options?: MMKVOptions) => MMKVLike {
+  let mod: MMKVModule;
   try {
-    const mod = require("react-native-mmkv") as { MMKV: MMKVConstructor };
-    return mod.MMKV;
+    mod = require("react-native-mmkv") as MMKVModule;
   } catch {
-    throw new Error(
-      "@topsort/react-native-sdk: createMMKVStorageAdapter requires react-native-mmkv.",
-    );
+    throw new Error(MISSING_MMKV);
   }
+
+  if (typeof mod.createMMKV === "function") {
+    const createMMKV = mod.createMMKV;
+    return (options) => createMMKV(options);
+  }
+  if (typeof mod.MMKV === "function") {
+    const MMKV = mod.MMKV;
+    return (options) => new MMKV(options);
+  }
+  throw new Error(MISSING_MMKV);
+}
+
+function removeKey(storage: MMKVLike, key: string): void {
+  if (typeof storage.remove === "function") {
+    storage.remove(key);
+    return;
+  }
+  if (typeof storage.delete === "function") {
+    storage.delete(key);
+    return;
+  }
+  throw new Error(UNSUPPORTED_MMKV);
 }
 
 /**
  * Optional encrypted (or plaintext) MMKV-backed adapter.
  * Prefer this over AsyncStorage when matching Android's encrypted-cache posture.
+ *
+ * react-native-mmkv 2/3 export an `MMKV` class whose delete method is `delete`.
+ * 4.x exports `createMMKV()` and renamed that method to `remove`.
  */
 export function createMMKVStorageAdapter(options: MMKVStorageOptions = {}): EventStorageAdapter {
-  const MMKV = loadMMKV();
-  const storage = new MMKV({
+  const open = loadMMKV();
+  const storage = open({
     id: options.id ?? "topsort-events",
     encryptionKey: options.encryptionKey,
   });
@@ -49,7 +83,7 @@ export function createMMKVStorageAdapter(options: MMKVStorageOptions = {}): Even
       storage.set(key, value);
     },
     async removeItem(key) {
-      storage.delete(key);
+      removeKey(storage, key);
     },
     async getAllKeys() {
       return storage.getAllKeys();

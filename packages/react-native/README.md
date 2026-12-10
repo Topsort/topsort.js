@@ -109,7 +109,7 @@ When `offlineQueue` is omitted, behavior matches `@topsort/sdk` / Phase 2 exactl
 | Helper | Notes |
 | --- | --- |
 | `createAsyncStorageAdapter()` | Default when `offlineQueue: true` |
-| `createMMKVStorageAdapter({ encryptionKey })` | Encrypted cache option |
+| `createMMKVStorageAdapter({ encryptionKey })` | Encrypted cache option. Works with react-native-mmkv 2/3 (`new MMKV`, `delete`) and 4 (`createMMKV`, `remove`) |
 | `createMemoryStorageAdapter()` | Tests / ephemeral |
 
 You can also pass any object implementing `EventStorageAdapter` (`getItem` / `setItem` / `removeItem` / `getAllKeys`).
