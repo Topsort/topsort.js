@@ -67,13 +67,30 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "${HOME}/.maestro/bin" >> "${GITHUB_PATH}"
 
+      - name: Add Android SDK tools to PATH
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "${sdk}" ] || [ ! -x "${sdk}/platform-tools/adb" ]; then
+            echo "adb is not at ${sdk}/platform-tools/adb"
+            exit 1
+          fi
+          echo "${sdk}/platform-tools" >> "${GITHUB_PATH}"
+          echo "${sdk}/emulator" >> "${GITHUB_PATH}"
+
       - name: Boot emulator and run harness
         run: |
           set -euo pipefail
           avdmanager="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/avdmanager"
-          "${avdmanager}" create avd --force --name topsort --package "system-images;android-34;aosp_atd;x86_64" <<'EOF'
-          no
-          EOF
+          set +o pipefail
+          echo no | "${avdmanager}" create avd --force --name topsort --package "system-images;android-34;aosp_atd;x86_64"
+          create_status="$?"
+          set -o pipefail
+          if [ "${create_status}" -ne 0 ] || [ ! -f "${HOME}/.android/avd/topsort.ini" ]; then
+            echo "AVD topsort was not created."
+            "${avdmanager}" list avd || true
+            exit 1
+          fi
           nohup "${ANDROID_SDK_ROOT}/emulator/emulator" \
             -avd topsort \
             -no-window \
