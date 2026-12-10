@@ -349,4 +349,117 @@ describe("EventQueue", () => {
     expect(await queue.enqueueIfBacklog(sampleEvent)).not.toBeNull();
     expect(await queue.size()).toBe(2);
   });
+
+  it("drops a record body that is not JSON and prunes the index", async () => {
+    const storage = createMemoryStorageAdapter();
+    await storage.setItem("topsort.event.__index__", JSON.stringify(["bad"]));
+    await storage.setItem("topsort.event.bad", "{not-json");
+
+    const queue = new EventQueue({
+      storage,
+      maxSize: 10,
+      dropPolicy: "oldest",
+      maxAttempts: 5,
+      send: async () => ({ ok: true, retry: false }),
+    });
+
+    expect(await queue.size()).toBe(0);
+    expect(await storage.getItem("topsort.event.bad")).toBeNull();
+    expect(await storage.getItem("topsort.event.__index__")).toBe("[]");
+  });
+
+  it("rebuilds the index when it is not a list of strings", async () => {
+    const storage = createMemoryStorageAdapter();
+    await storage.setItem("topsort.event.__index__", JSON.stringify([1]));
+    await storage.setItem(
+      "topsort.event.legacy-1",
+      JSON.stringify({
+        id: "legacy-1",
+        event: sampleEvent,
+        enqueuedAt: "2024-10-31T12:00:00.000Z",
+        attempts: 0,
+        nextAttemptAt: 0,
+      }),
+    );
+
+    const queue = new EventQueue({
+      storage,
+      maxSize: 10,
+      dropPolicy: "oldest",
+      maxAttempts: 5,
+      send: async () => ({ ok: true, retry: false }),
+    });
+
+    expect(await queue.size()).toBe(1);
+    expect(await storage.getItem("topsort.event.__index__")).toBe(JSON.stringify(["legacy-1"]));
+  });
+
+  it("skips records that are not due yet", async () => {
+    const storage = createMemoryStorageAdapter();
+    let clock = 10_000;
+    let calls = 0;
+    const queue = new EventQueue({
+      storage,
+      maxSize: 10,
+      dropPolicy: "oldest",
+      maxAttempts: 5,
+      send: async () => {
+        calls += 1;
+        return { ok: true, retry: false };
+      },
+      now: () => clock,
+      createId: () => "rec-later",
+    });
+
+    await queue.enqueue(sampleEvent);
+    clock = 0;
+
+    await expect(queue.flush()).resolves.toEqual({ sent: 0, remaining: 1 });
+    expect(calls).toBe(0);
+  });
+
+  it("drops a failed result that is not retryable", async () => {
+    const storage = createMemoryStorageAdapter();
+    let calls = 0;
+    const queue = new EventQueue({
+      storage,
+      maxSize: 10,
+      dropPolicy: "oldest",
+      maxAttempts: 5,
+      send: async () => {
+        calls += 1;
+        return { ok: false, retry: false };
+      },
+      createId: () => "rec-drop",
+    });
+
+    await queue.enqueue(sampleEvent);
+    await expect(queue.flush()).resolves.toEqual({ sent: 0, remaining: 0 });
+    expect(calls).toBe(1);
+  });
+
+  it("keeps the record when send throws a non-status error", async () => {
+    const storage = createMemoryStorageAdapter();
+    let calls = 0;
+    let clock = 0;
+    const queue = new EventQueue({
+      storage,
+      maxSize: 10,
+      dropPolicy: "oldest",
+      maxAttempts: 5,
+      send: async () => {
+        calls += 1;
+        throw new Error("offline");
+      },
+      now: () => clock,
+      createId: () => "rec-net",
+    });
+
+    await queue.enqueue(sampleEvent);
+    clock = 60_000;
+    await queue.flush();
+
+    expect(calls).toBe(1);
+    expect(await queue.size()).toBe(1);
+  });
 });
