@@ -142,6 +142,7 @@ Install Playwright browsers with `bunx playwright install` before running browse
 | ------------------------- | -------------------------- | -------------------------------------------------- |
 | **Bun** (test-bun.yml) | TypeScript and workspace changes | Runs root tests and web E2E |
 | **Verification** (test-verification.yml) | `packages/verification/**` and workspace config | Runs verification unit, type, browser, and packed-artifact checks |
+| **React Native E2E** (test-react-native-e2e.yml) | `packages/react-native/**`, `packages/core/**`, and workspace config | Runs the Android Maestro harness |
 | **Biome** (validate-biome.yml) | `**/*.ts`, `**/*.json` | Runs `biome ci` on changed files                   |
 | **Conventional Commits** (validate-convco.yml) | All PRs | Validates PR title matches Conventional Commits    |
 | **Typos** (validate-typos.yml) | `**/*.md`             | Spell-checks Markdown files                        |
@@ -151,6 +152,7 @@ Install Playwright browsers with `bunx playwright install` before running browse
 ### On Push to `main`
 
 - **Bun** (test-bun.yml) runs unit tests and uploads coverage.
+- **React Native E2E** (test-react-native-e2e.yml) runs the Android Maestro harness.
 
 ### On Release (publish-to-npm.yml)
 
