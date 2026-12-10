@@ -1,0 +1,16 @@
+appId: com.topsort.rnharness
+---
+- runScript:
+    file: ../scripts/set-events-mode.js
+    env:
+      MODE: ok
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "ready"
+    timeout: 120000
+- tapOn: "Report event"
+- extendedWaitUntil:
+    visible: "event ok"
+    timeout: 30000
+- assertVisible: "queue 0"
