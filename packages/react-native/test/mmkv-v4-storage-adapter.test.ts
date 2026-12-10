@@ -3,6 +3,8 @@ import { describe, expect, it } from "bun:test";
 const adapterPath = `${import.meta.dir}/../src/queue/storage/mmkv-storage.ts`;
 const missingMessage =
   "@topsort/react-native-sdk: createMMKVStorageAdapter requires react-native-mmkv.";
+const unsupportedMessage =
+  "@topsort/react-native-sdk: unsupported react-native-mmkv version: instance has neither remove nor delete.";
 
 // A separate process, so this mock does not replace the v2/v3 MMKV class mock.
 async function runIsolated(script: string): Promise<void> {
@@ -49,6 +51,34 @@ describe("createMMKVStorageAdapter with react-native-mmkv 4", () => {
       if (!defaults || defaults.id !== "topsort-events" || defaults.encryptionKey !== undefined) {
         throw new Error("defaults " + JSON.stringify(defaults));
       }
+    `);
+  });
+
+  it("names an unsupported instance when it has neither remove nor delete", async () => {
+    await runIsolated(`
+      import { mock } from "bun:test";
+      mock.module("react-native-mmkv", () => ({
+        createMMKV() {
+          return {
+            getString() { return undefined; },
+            set() {},
+            getAllKeys() { return []; },
+          };
+        },
+      }));
+      const { createMMKVStorageAdapter } = await import(${JSON.stringify(adapterPath)});
+      const adapter = createMMKVStorageAdapter();
+      try {
+        await adapter.removeItem("a");
+      } catch (error) {
+        if (error instanceof Error && error.message === ${JSON.stringify(unsupportedMessage)}) {
+          process.exit(0);
+        }
+        console.error(error);
+        process.exit(1);
+      }
+      console.error("did not throw");
+      process.exit(1);
     `);
   });
 

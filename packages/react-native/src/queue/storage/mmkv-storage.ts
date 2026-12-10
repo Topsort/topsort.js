@@ -27,6 +27,8 @@ export interface MMKVStorageOptions {
 
 const MISSING_MMKV =
   "@topsort/react-native-sdk: createMMKVStorageAdapter requires react-native-mmkv.";
+const UNSUPPORTED_MMKV =
+  "@topsort/react-native-sdk: unsupported react-native-mmkv version: instance has neither remove nor delete.";
 
 function loadMMKV(): (options?: MMKVOptions) => MMKVLike {
   let mod: MMKVModule;
@@ -56,7 +58,7 @@ function removeKey(storage: MMKVLike, key: string): void {
     storage.delete(key);
     return;
   }
-  throw new Error(MISSING_MMKV);
+  throw new Error(UNSUPPORTED_MMKV);
 }
 
 /**
