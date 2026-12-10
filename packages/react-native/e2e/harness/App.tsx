@@ -28,16 +28,11 @@ export default function App() {
         offlineQueue: {
           storage,
           // Stay disconnected so startup does not flush. reportEvent still
-          // sends, and flush() is explicit from the button.
+          // sends. AppState is the real one, so background and resume flush.
           connectivity: {
             async getIsConnected() {
               return false;
             },
-            subscribe() {
-              return () => {};
-            },
-          },
-          appState: {
             subscribe() {
               return () => {};
             },
@@ -123,6 +118,14 @@ export default function App() {
     }
   }
 
+  async function onRefresh() {
+    if (!ready) {
+      return;
+    }
+    const count = await queuedRecords(storage);
+    setQueue(`queue ${count}`);
+  }
+
   async function onFlush() {
     if (!ready) {
       return;
@@ -158,6 +161,9 @@ export default function App() {
       <Text testID="queue-status" style={styles.status}>
         {queue}
       </Text>
+      <Pressable testID="refresh-button" style={styles.button} onPress={onRefresh}>
+        <Text style={styles.buttonText}>Refresh queue</Text>
+      </Pressable>
       <Pressable testID="flush-button" style={styles.button} onPress={onFlush}>
         <Text style={styles.buttonText}>Flush queue</Text>
       </Pressable>

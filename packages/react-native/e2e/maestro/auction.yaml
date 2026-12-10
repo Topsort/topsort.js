@@ -1,5 +1,7 @@
 appId: com.topsort.rnharness
 ---
+- runScript:
+    file: ../scripts/reset-received.js
 - launchApp:
     clearState: true
 - extendedWaitUntil:

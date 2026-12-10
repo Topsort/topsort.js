@@ -1,6 +1,8 @@
 appId: com.topsort.rnharness
 ---
 - runScript:
+    file: ../scripts/reset-received.js
+- runScript:
     file: ../scripts/set-events-mode.js
     env:
       MODE: fail
@@ -22,3 +24,8 @@ appId: com.topsort.rnharness
     visible: "flush sent 1"
     timeout: 30000
 - assertVisible: "queue 0"
+- runScript:
+    file: ../scripts/assert-received.js
+    env:
+      ACCEPTED: "1"
+      REJECTED: "1"

@@ -116,7 +116,7 @@ You can also pass any object implementing `EventStorageAdapter` (`getItem` / `se
 
 ## End-to-end
 
-`packages/react-native/e2e` is an Android harness. A small app calls `createAuction`, `reportEvent`, and `flush` against a local mock of the auctions and events API. Maestro checks the auction winner, a successful event, and the offline queue on one emulator. With an emulator already booted, `bash packages/react-native/e2e/run-android.sh` builds that app and runs the flows.
+`packages/react-native/e2e` is an Android harness. A small app calls `createAuction`, `reportEvent`, and `flush` against a local mock of the auctions and events API. Maestro checks the auction winner, a successful event, the offline queue, the request the SDK sent, and an AppState flush on one emulator. With an emulator already booted, `bash packages/react-native/e2e/run-android.sh` builds that app and runs the flows.
 
 ## Versioning
 

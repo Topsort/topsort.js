@@ -1,5 +1,12 @@
 export type EventsMode = "ok" | "fail";
 
+export type RecordedRequest = {
+  path: string;
+  status: number;
+  headers: Record<string, string>;
+  body: unknown;
+};
+
 const AUCTION_BODY = {
   results: [
     {
@@ -34,15 +41,48 @@ async function readMode(request: Request, url: URL): Promise<string | null> {
   }
 }
 
+function headerMap(request: Request): Record<string, string> {
+  const headers: Record<string, string> = {};
+  request.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
+  return headers;
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  const text = await request.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
 /** Local stand-in for POST /v2/auctions and POST /v2/events. */
 export function createMockFetch(): (request: Request) => Promise<Response> {
   let eventsMode: EventsMode = "ok";
+  let received: RecordedRequest[] = [];
 
   return async (request) => {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
       return new Response("ok");
+    }
+
+    if (url.pathname === "/__topsort_e2e/received" && request.method === "GET") {
+      if (url.searchParams.get("reset") === "1") {
+        received = [];
+      }
+      return Response.json({ requests: received });
+    }
+
+    if (url.pathname === "/__topsort_e2e/received" && request.method === "POST") {
+      received = [];
+      return Response.json({ requests: received });
     }
 
     if (
@@ -58,11 +98,16 @@ export function createMockFetch(): (request: Request) => Promise<Response> {
     }
 
     if (request.method === "POST" && url.pathname === "/v2/auctions") {
+      const body = await readBody(request);
+      received.push({ path: url.pathname, status: 200, headers: headerMap(request), body });
       return Response.json(AUCTION_BODY);
     }
 
     if (request.method === "POST" && url.pathname === "/v2/events") {
-      if (eventsMode === "fail") {
+      const status = eventsMode === "fail" ? 503 : 204;
+      const body = await readBody(request);
+      received.push({ path: url.pathname, status, headers: headerMap(request), body });
+      if (status === 503) {
         return new Response("unavailable", {
           status: 503,
           statusText: "Service Unavailable",
