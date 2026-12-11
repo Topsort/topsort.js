@@ -33,6 +33,7 @@ export interface Config {
   /**
    * An optional timeout for requests in milliseconds.
    * Specifies how long to wait for a request to complete before timing out.
+   * Defaults to 5000 (5 seconds).
    * @type {number}
    * @optional
    * @example 5000
