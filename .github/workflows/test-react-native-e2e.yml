@@ -1,0 +1,144 @@
+name: React Native E2E
+
+on:
+  pull_request:
+    paths:
+      - "packages/react-native/**"
+      - "packages/core/**"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.base.json"
+      - "bunfig.toml"
+      - ".github/workflows/test-react-native-e2e.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "packages/react-native/**"
+      - "packages/core/**"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.base.json"
+      - "bunfig.toml"
+      - ".github/workflows/test-react-native-e2e.yml"
+
+jobs:
+  android-maestro:
+    name: Android Maestro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Enable KVM
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "This job needs /dev/kvm so the Android emulator can start on ubuntu-24.04."
+            echo "The runner does not expose it."
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+
+      - name: Install emulator system image
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_SDK_ROOT:-}" ]; then
+            echo "ANDROID_SDK_ROOT is not set. The ubuntu-24.04 image is expected to provide it."
+            exit 1
+          fi
+          sdkmanager="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${sdkmanager}" --licenses >/dev/null || true
+          "${sdkmanager}" --install "emulator" "system-images;android-34;aosp_atd;x86_64"
+
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: "2.13.0"
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          "${HOME}/.maestro/bin/maestro" --version
+          echo "${HOME}/.maestro/bin" >> "${GITHUB_PATH}"
+
+      - name: Add Android SDK tools to PATH
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "${sdk}" ] || [ ! -x "${sdk}/platform-tools/adb" ]; then
+            echo "adb is not at ${sdk}/platform-tools/adb"
+            exit 1
+          fi
+          echo "${sdk}/platform-tools" >> "${GITHUB_PATH}"
+          echo "${sdk}/emulator" >> "${GITHUB_PATH}"
+
+      - name: Boot emulator and run harness
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          avdmanager="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/avdmanager"
+          export ANDROID_AVD_HOME="${HOME}/.android/avd"
+          mkdir -p "${ANDROID_AVD_HOME}"
+          # --device skips the interactive hardware-profile prompt, which does not
+          # read a piped answer on this SDK.
+          if ! "${avdmanager}" create avd --force --name topsort --device "pixel" --package "system-images;android-34;aosp_atd;x86_64"; then
+            echo "AVD topsort was not created. Device list:"
+            "${avdmanager}" list device || true
+            exit 1
+          fi
+          if [ ! -f "${ANDROID_AVD_HOME}/topsort.ini" ]; then
+            echo "AVD topsort was not created. Existing AVDs:"
+            "${avdmanager}" list avd || true
+            exit 1
+          fi
+          nohup "${ANDROID_SDK_ROOT}/emulator/emulator" \
+            -avd topsort \
+            -no-window \
+            -no-audio \
+            -no-boot-anim \
+            -gpu swiftshader_indirect \
+            -no-snapshot \
+            -accel on \
+            -memory 2048 \
+            > "${RUNNER_TEMP}/emulator.log" 2>&1 &
+          emu_pid=$!
+          bash packages/react-native/e2e/run-android.sh &
+          script_pid=$!
+          while true; do
+            if ! kill -0 "${emu_pid}" 2>/dev/null; then
+              echo "The emulator exited before the harness finished."
+              kill "${script_pid}" >/dev/null 2>&1 || true
+              wait "${script_pid}" || true
+              exit 1
+            fi
+            if ! ps -p "${script_pid}" >/dev/null 2>&1; then
+              wait "${script_pid}"
+              exit 0
+            fi
+            state="$(ps -o stat= -p "${script_pid}" 2>/dev/null || true)"
+            state="${state//[[:space:]]/}"
+            if [[ "${state}" == Z* ]]; then
+              wait "${script_pid}"
+              exit 0
+            fi
+            sleep 5
+          done
+
+      - name: Emulator log
+        if: ${{ failure() || cancelled() }}
+        run: |
+          timeout 20 tail -n 200 "${RUNNER_TEMP}/emulator.log" || true
+          timeout 20 adb logcat -d -t 200 || true
