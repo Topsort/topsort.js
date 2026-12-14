@@ -22,6 +22,7 @@ This repository holds the official Topsort javascript client library. This proje
         - [Config Parameters](#config-parameters-1)
       - [Sample response](#sample-response-1)
     - [Error handling](#error-handling)
+  - [React Native](#react-native)
   - [Contributing](#contributing)
   - [License](#license)
 
@@ -285,6 +286,14 @@ try {
 - `createAuction` never resolves with `retry`. It rejects with an `AppError` whose `retry` is `true` for the same retryable cases. Network failures and timeouts reject with status `500`, and `body` holds the error message.
 
 The type definitions currently require `page.value`, `items[].quantity` and the winner `campaignId`, although the API treats them as optional.
+
+## React Native
+
+`@topsort/react-native-sdk` runs auctions and reports events from a React Native app. It uses the same `createAuction` and `reportEvent` calls as `@topsort/sdk`. Installation, peer dependencies, the offline event queue, and device context are in the [React Native README](packages/react-native/README.md).
+
+```sh
+npm install @topsort/react-native-sdk react-native-url-polyfill
+```
 
 ## Contributing
 
