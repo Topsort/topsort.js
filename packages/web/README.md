@@ -90,7 +90,7 @@ topsortClient.createAuction(auctionDetails)
 - `apiKey`: Your Topsort API Key
 - `host`: Optional API host. Defaults to `https://api.topsort.com`.
 - `userAgent`: Optional string appended to the `X-UA` header that the SDK sends with every request. Example: `my-app/1.2.0`
-- `timeout`: Optional timeout in milliseconds. There is no default timeout. If the timeout is reached, the call rejects with an `AppError`, see [Error handling](#error-handling).
+- `timeout`: Optional timeout in milliseconds. Defaults to 5000 (5 seconds). If the timeout is reached, the call rejects with an `AppError`, see [Error handling](#error-handling). If you render the page on the auction result, set a shorter timeout so a slow auction does not delay it.
 - `fetchOptions`: Optional fetch options to pass to the fetch call. Defaults to `{ keepalive: true }`.
 
 `auctionDetails`: An object containing the details of the auction to be created, please refer to [Topsort's Auction API doc](https://docs.topsort.com/en/api-reference/auctions/create-auctions) for body specification.
@@ -106,7 +106,7 @@ are sent without keepalive, because browsers reject keepalive requests above 64 
 you can do so with the `fetchOptions` object. It is merged over the defaults, so to turn keepalive off pass `{ keepalive: false }`.
 Headers in `fetchOptions` are added to the request, but they cannot replace the headers the SDK sets (`Authorization`,
 `X-UA`, `Content-Type` and `Accept`). The SDK also keeps its own `method` and `body`. A `signal` in `fetchOptions`
-still cancels the request when `timeout` is set: either one aborts it.
+still cancels the request: either it or the timeout aborts it.
 
 #### Sample response
 
@@ -236,7 +236,7 @@ topsortClient.reportEvent(event)
 - `apiKey`: Your Topsort API Key
 - `host`: Optional API host. Defaults to `https://api.topsort.com`.
 - `userAgent`: Optional string appended to the `X-UA` header that the SDK sends with every request. Example: `my-app/1.2.0`
-- `timeout`: Optional timeout in milliseconds. There is no default timeout. If the timeout is reached, the call rejects with an `AppError`, see [Error handling](#error-handling).
+- `timeout`: Optional timeout in milliseconds. Defaults to 5000 (5 seconds). If the timeout is reached, the call rejects with an `AppError`, see [Error handling](#error-handling).
 - `fetchOptions`: Optional fetch options to pass to the fetch call. Defaults to `{ keepalive: true }`. To turn keepalive off pass `{ keepalive: false }`. When keepalive is enabled, requests will continue even if the page is being unloaded, which is useful for analytics and event tracking.
 
 `event`: An object containing the details of the event to be reported, please refer to [Topsort's Event API doc](https://docs.topsort.com/en/api-reference/events/report-events) for body specification. Each event array accepts at most 50 events per request.
