@@ -4,8 +4,6 @@ Official [Topsort](https://topsort.com) SDK for React Native. Same `createAuctio
 
 ## Installation
 
-> This package is not currently published to npm; the commands below apply once it is.
-
 Install the SDK and its required peer dependencies:
 
 ```sh
@@ -53,6 +51,20 @@ const result = await client.reportEvent({
 ```
 
 See the [web SDK README](../web/README.md) for full auction and event payload shapes.
+
+## Device context
+
+`reportEvent` fills an omitted `deviceType` from `Platform.OS`:
+
+| `Platform.OS` | `deviceType` sent |
+| --- | --- |
+| `ios`, `android` | `"mobile"` |
+| `windows`, `macos` | `"desktop"` |
+| `web`, any other value, or a missing `Platform` | left unset |
+
+An explicit `"mobile"` or `"desktop"` is sent as given. The event object you pass is not modified. The same fill runs on a direct send and when a queued event is flushed. It covers impressions, clicks, purchases, page views, and renders.
+
+`createAuction` fills an omitted `device` the same way, and only on banner auctions. Listing auctions are sent unchanged. An explicit banner `device` is kept, and the auction object you pass is not modified.
 
 ## Offline event queue
 
@@ -120,7 +132,7 @@ You can also pass any object implementing `EventStorageAdapter` (`getItem` / `se
 
 ## Versioning
 
-Each package has its own `version` in `packages/web/package.json` and `packages/react-native/package.json`. Versions are independent — bump only the package(s) you are releasing. The React Native package is not published by the release workflow (it is marked `private`); on a GitHub release only `@topsort/sdk` is published, and only when that version is not already on npm.
+Each package has its own `version` in `packages/web/package.json` and `packages/react-native/package.json`. Versions are independent. Bump only the package(s) you are releasing. A published GitHub release runs the publish workflow, which publishes this package and `@topsort/sdk` with npm provenance, and skips a package when that version is already on npm. `@topsort/sdk-core` stays private and is bundled into both.
 
 ## License
 
